@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+.git
+data
+transcripts
+node_modules
+*.log
+*.jsonl
+*.tmp
+*.bak
+*.bak-*

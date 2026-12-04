@@ -1,0 +1,14 @@
+{
+  "name": "glasses-relay",
+  "version": "40.0.0",
+  "private": true,
+  "description": "Sanitized standalone Even Realities G2 glasses relay (v40). Dependency-free Node.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node shim.js",
+    "test": "node scripts/test-offline.js"
+  }
+}

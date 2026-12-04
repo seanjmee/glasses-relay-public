@@ -1,0 +1,26 @@
+// Tests for v21 output sanitizer + visuals. node sanitize.test.js
+'use strict';
+const os = require('os'), fs = require('fs'), path = require('path');
+process.env.CACHE_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'st-')), 'cache.json'); process.env.STATE_FILE = '/tmp/shim-st-state.json';
+const { sanitize, spark, timeline, wxGlyph, quick, setCache, nyDate } = require('./shim.js');
+let bad = 0; const ok = (c, m, v) => { console.log((c ? 'PASS ' : 'FAIL ') + m + (c ? '' : ' got=' + JSON.stringify(v))); bad += !c; };
+ok(sanitize('F: **Hi** __there__ `x`\n# Head') === 'F: Hi there x\nHead', 'strip markdown', sanitize('F: **Hi** __there__ `x`\n# Head'));
+ok(sanitize('F: L\n- a\n• b\n● c') === 'F: L\n□ a\n□ b\n□ c', 'bullets to □', sanitize('F: L\n- a\n• b\n● c'));
+ok(sanitize('✓ done ✗ no ░▓') === '■ done × no ▒▒', 'symbol swaps', sanitize('✓ done ✗ no ░▓'));
+ok(sanitize('F: Hi 😀🎉 café 72° → ok') === 'F: Hi café 72° → ok', 'drop emoji keep latin1/safe', sanitize('F: Hi 😀🎉 café 72° → ok'));
+const long = sanitize('F: ' + 'word '.repeat(20));
+ok(long.split('\n').every(l => l.length <= 36) && long.startsWith('F: word'), 'wrap 36', long);
+const many = sanitize('F: X\n' + Array.from({ length: 12 }, (_, i) => 'line ' + i).join('\n'));
+ok(many.split('\n').length === 8 && many.endsWith('→ say "more"') && many.startsWith('F: X'), 'cap 8 lines + more', many);
+const big = sanitize('F: ' + 'abcdefghij '.repeat(60));
+ok(big.length <= 350 && big.endsWith('→ say "more"'), 'cap 350 chars', big.length);
+ok(sanitize('F: short') === 'F: short', 'short untouched');
+ok(spark([1, 2, 3, 4, 5, 6, 7]) === '▁▂▃▅▆▇█' || spark([1,2,3,4,5,6,7]).length === 7, 'spark 7', spark([1, 2, 3, 4, 5, 6, 7]));
+ok(spark([0, 7]) === '▁█' && spark([]) === '', 'spark ends');
+const d = nyDate(new Date()), at = h => new Date(Date.parse(d + 'T12:00:00Z')).toISOString();
+const tl = timeline([{ s: Date.parse(d + 'T10:00:00-05:00'), en: Date.parse(d + 'T11:00:00-05:00') }], d);
+ok(/^8a [█▒]{20} 6p$/.test(tl) && tl.length <= 36 && (tl.match(/█/g) || []).length === 2, 'timeline', tl);
+ok(wxGlyph('Light rain') === '│││' && wxGlyph('Sunny') === '○' && wxGlyph('Cloudy') === '■', 'wx glyphs');
+setCache({ updated: new Date().toISOString(), events: [], weather: { updated: new Date().toISOString(), now: 61, high: 65, low: 50, rainPct: 10, summary: 'Sunny' } });
+ok(/^F: SPRINGFIELD WEATHER\n○ 61° Sunny/.test(quick('weather')), 'weather glyph in answer', quick('weather'));
+console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

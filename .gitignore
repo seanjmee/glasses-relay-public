@@ -1,0 +1,31 @@
+# Secrets and local config. Real tokens and the three personal settings stay outside git.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa
+id_ed25519
+
+# Runtime state, caches, and logs
+/data/
+transcripts/
+*.log
+*.jsonl
+cache.json
+state.json
+*.tmp
+
+# Dependencies and bytecode
+node_modules/
+__pycache__/
+*.pyc
+
+# Local backups (not part of this import) and editor files
+*.bak
+*.bak-*
+*~
+.DS_Store
+
+# External Oura CLI lives in the home directory, never in this repo
+.oura/

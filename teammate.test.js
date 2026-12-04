@@ -1,0 +1,21 @@
+// v22 teammate routing + B:/C: prefixes. node teammate.test.js
+'use strict';
+process.env.CACHE_FILE='/tmp/tm-cache.json'; process.env.STATE_FILE='/tmp/shim-tm-state.json'; process.env.ROUTER_OFF='1';
+const { setCache, nyDate, isTeammate, sanitize, finalize, plainReply, quick } = require('./shim.js'); let bad=0;
+const ok=(c,m,v)=>{console.log((c?'PASS ':'FAIL ')+m+(c?'':' got='+JSON.stringify(v)));bad+=!c;};
+for (const [q,w] of [['Bro, what time is it?','bro'],['brosephus log bench 5 at 185','bro'],['Bro max: weather','bro'],['Rocephus hi','bro'],['brocephus.','bro'],['Cicero what is next','cicero'],['sisero, remind me','cicero'],['Kickero time','cicero'],['ask bro about lunch','bro'],['Tell Cicero I am late','cicero'],['ASK CICERO: news','cicero']]) ok(isTeammate(q)===w,'mate '+q,isTeammate(q));
+for (const q of ['what time is it','broccoli price','brother call','remind me to ask bro','ciceronian','ask about bro']) ok(isTeammate(q)===null,'not mate '+q,isTeammate(q));
+ok(sanitize('B: Lunch at noon')==='B: Lunch at noon','B: kept');
+ok(sanitize('C: **Done**')==='C: Done','C: kept, no F:');
+ok(finalize(plainReply('{"text":"B: hey there"}'))==='B: hey there','reply json B: as-is');
+ok(finalize(plainReply('C: ok'))==='C: ok','reply plain C: as-is');
+ok(!/^F: /.test(sanitize('B: x')),'no F: forced');
+(async()=>{ const { askInner, mateExtra } = require('./shim.js');
+  ok(JSON.stringify(mateExtra('cicero'))==='{"bot":"cicero"}','cicero bot only');
+  const today=nyDate(); setCache({ updated:new Date().toISOString(), events:[], steps:4321, workout:{date:today,name:'Push',done:false,lifts:[{name:'Bench',last:'5x185'}]}, workouts:[{date:today,name:'Push'}] });
+  const x=mateExtra('bro'); ok(x.bot==='brosephus'&&x.context.workout.lifts[0].last==='5x185'&&x.context.workouts.length===1&&x.context.steps===4321&&!('sleep' in x.context),'bro context',x);
+  setCache({ workout:{date:'2020-01-01',name:'Old'} }); ok(!('workout' in mateExtra('bro').context),'stale workout dropped');
+  const a=await askInner('main','what time is it',500); ok(/^F: IT'S/.test(a),'plain time fast path',a);
+  const b=await askInner('main','Bro, what time is it?',500); ok(/relay not configured/.test(b),'bro skips fast path -> webhook',b);
+  const c=await askInner('cicero','tell cicero remind me at 5pm to call mom',500); ok(c===''||/relay not configured/.test(c),'cicero skips actions -> webhook',c);
+  process.exit(bad?1:0); })();

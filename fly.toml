@@ -1,0 +1,53 @@
+app = "your-glasses-relay"
+# v29 relay (shim.js only, Node built-ins, stock node image; no Dockerfile)
+primary_region = "ewr"
+
+[build]
+  image = "node:24-slim"
+
+[env]
+  LEGACY_REPLY_SCOPE = "0"   # v33: cutover complete; feeders use FEED_TOKEN, log uses ADMIN_TOKEN
+
+[processes]
+  app = "sh /app/start.sh"
+
+[[files]]
+  guest_path = "/app/shim.js"
+  local_path = "shim.js"
+
+[[files]]
+  guest_path = "/app/start.sh"
+  local_path = "start.sh"
+
+[mounts]
+  processes = ["app"]
+  source = "glasses_data"
+  destination = "/data"
+
+# Single public service: shim on 443 serves /v1/* (CHAT_TOKEN), /reply/* (REPLY_TOKEN), /cache (FEED_TOKEN),
+# /log /transcripts /status (ADMIN_TOKEN) and /health (open). Everything else is 404.
+[[services]]
+  processes = ["app"]
+  internal_port = 18900
+  protocol = "tcp"
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+  [[services.ports]]
+    port = 80
+    handlers = ["http"]
+    force_https = true
+  [[services.http_checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+    method = "get"
+    path = "/health"
+    protocol = "http"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
